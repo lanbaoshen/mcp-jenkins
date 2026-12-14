@@ -7,7 +7,7 @@ import click
 from dotenv import find_dotenv, load_dotenv
 from loguru import logger
 
-from mcp_jenkins.toolsets import resolve_toolsets
+from mcp_jenkins.toolsets import resolve_enabled_tools, resolve_toolsets
 
 try:
     LOG_DIR = Path.home() / '.mcp_jenkins'
@@ -60,6 +60,11 @@ def _load_env_file(ctx: click.Context, param: click.Parameter, value: str | None
     help='Comma-separated toolsets to enable, such as ci or ci,artifacts. Defaults to all.',
 )
 @click.option(
+    '--enabled-tools',
+    envvar='JENKINS_ENABLED_TOOLS',
+    help='Comma-separated tool names to enable. Combines with --toolsets and --read-only.',
+)
+@click.option(
     '--tool-regex',
     default='',
     help='(Deprecated) Regex pattern to enable specific tools',
@@ -93,6 +98,7 @@ def main(
     jenkins_verify_ssl: bool,  # noqa: FBT001
     read_only: bool,  # noqa: FBT001
     toolsets: str | None,
+    enabled_tools: str | None,
     tool_regex: str,
     jenkins_session_singleton: bool,  # noqa: FBT001
     transport: str,
@@ -103,6 +109,14 @@ def main(
         tool_names = resolve_toolsets(toolsets)
     except ValueError as exc:
         raise click.BadParameter(str(exc), param_hint='--toolsets') from exc
+
+    try:
+        enabled_names = resolve_enabled_tools(enabled_tools)
+    except ValueError as exc:
+        raise click.BadParameter(str(exc), param_hint='--enabled-tools') from exc
+
+    if enabled_names is not None:
+        tool_names = enabled_names if tool_names is None else tool_names & enabled_names
 
     if jenkins_url:
         os.environ['jenkins_url'] = jenkins_url
@@ -119,7 +133,8 @@ def main(
 
     if tool_names is not None or read_only:
         mcp.disable(components={'tool'})
-        mcp.enable(names=tool_names, tags={'read'} if read_only else None, components={'tool'})
+        if tool_names is None or tool_names:
+            mcp.enable(names=tool_names, tags={'read'} if read_only else None, components={'tool'})
 
     if tool_regex:
         logger.warning('The [--tool-regex] option is deprecated and will be removed in future versions.')

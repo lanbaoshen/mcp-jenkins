@@ -39,22 +39,32 @@ TOOL_GROUPS = {
 CI_GROUPS = frozenset({'jobs', 'builds', 'queue'})
 
 
+def _parse_selection(selection: str, valid: set[str], *, kind: str) -> set[str]:
+    selected = {name.strip() for name in selection.split(',')}
+    invalid = selected - valid
+    if invalid:
+        names = ', '.join(repr(name) if name else '(empty entry)' for name in sorted(invalid))
+        choices = ', '.join(sorted(valid))
+        raise ValueError(f'Invalid {kind} selection {names}. Valid names are {choices}.')
+    return selected
+
+
 def resolve_toolsets(selection: str | None) -> set[str] | None:
     """Resolve a configured selection to tool names. None allows all tools."""
     if selection is None:
         return None
 
-    selected = {name.strip() for name in selection.split(',')}
-    valid = set(TOOL_GROUPS.values()) | {'all', 'ci'}
-    invalid = selected - valid
-    if invalid:
-        names = ', '.join(repr(name) if name else '(empty entry)' for name in sorted(invalid))
-        choices = ', '.join(sorted(valid))
-        raise ValueError(f'Invalid toolset selection {names}. Valid names are {choices}.')
-
+    selected = _parse_selection(selection, set(TOOL_GROUPS.values()) | {'all', 'ci'}, kind='toolset')
     if 'all' in selected:
         return None
     if 'ci' in selected:
         selected.update(CI_GROUPS)
 
     return {name for name, group in TOOL_GROUPS.items() if group in selected}
+
+
+def resolve_enabled_tools(selection: str | None) -> set[str] | None:
+    """Resolve an allowlist of individual tools. None places no limit on tool names."""
+    if selection is None:
+        return None
+    return _parse_selection(selection, set(TOOL_GROUPS), kind='tool')

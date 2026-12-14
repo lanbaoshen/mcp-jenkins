@@ -42,6 +42,7 @@ uvx mcp-jenkins --transport streamable-http
 | `--jenkins-session-singleton/--no-jenkins-session-singleton` | Whether to use a singleton Jenkins client for all requests in the same session. Default is True.                | No       |
 | `--read-only`                                                | Whether to enable read-only mode. Default is False                                                              | No       |
 | `--toolsets`                                                 | Comma-separated [toolsets](#toolsets) to enable. Defaults to `all`.                                             | No       |
+| `--enabled-tools`                                            | Comma-separated [individual tool names](#individual-tools) to enable.                                          | No       |
 | `--transport`                                                | Transport method to use for communication. Options are `stdio`, `sse` or `streamable-http`. Default is `stdio`. | No       |
 | `--host`                                                     | Host address for `streamable-http` transport. Default is `0.0.0.0`                                              | No       |
 | `--port`                                                     | Port number for `streamable-http` transport. Default is `9887`.                                                 | No       |
@@ -165,6 +166,21 @@ JENKINS_TOOLSETS=ci uvx mcp-jenkins --transport streamable-http
 `JENKINS_TOOLSETS` can also be set in `.env`. If neither the CLI nor `JENKINS_TOOLSETS` supplies a
 selection, the server uses `all` and enables every toolset. Names are case-sensitive, and invalid
 entries cause a startup error. The selection applies to tool discovery and tool calls on every transport.
+
+### Individual Tools
+
+Use `--enabled-tools` or `JENKINS_ENABLED_TOOLS` to select exact names from [Available Tools](#available-tools).
+The flag takes precedence over the environment variable, which can also be set in `.env`. Names are
+case-sensitive. Surrounding whitespace and duplicate names are ignored, and unknown names or empty
+list entries cause a startup error. An unset or empty environment variable applies no per-tool filter.
+
+```shell
+uvx mcp-jenkins --enabled-tools get_build,get_build_console_output
+JENKINS_ENABLED_TOOLS=get_build,stop_build uvx mcp-jenkins --toolsets ci --read-only
+```
+
+A tool must pass every configured filter to appear in discovery or accept a call. The second example
+exposes only `get_build`. Filters with no tools in common expose an empty tool list.
 
 ## Available Tools
 
