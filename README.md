@@ -41,6 +41,7 @@ uvx mcp-jenkins --transport streamable-http
 | `--jenkins-verify-ssl/--no-jenkins-verify-ssl`               | Whether to verify SSL certificates when connecting to Jenkins. Default is to verify.                            | No       |
 | `--jenkins-session-singleton/--no-jenkins-session-singleton` | Whether to use a singleton Jenkins client for all requests in the same session. Default is True.                | No       |
 | `--read-only`                                                | Whether to enable read-only mode. Default is False                                                              | No       |
+| `--toolsets`                                                 | Comma-separated [toolsets](#toolsets) to enable. Defaults to `all`.                                             | No       |
 | `--transport`                                                | Transport method to use for communication. Options are `stdio`, `sse` or `streamable-http`. Default is `stdio`. | No       |
 | `--host`                                                     | Host address for `streamable-http` transport. Default is `0.0.0.0`                                              | No       |
 | `--port`                                                     | Port number for `streamable-http` transport. Default is `9887`.                                                 | No       |
@@ -67,7 +68,7 @@ To load a `.env` file from a specific location, use `--env-file`:
 uvx mcp-jenkins --env-file /path/to/.env --transport streamable-http
 ```
 
-Values already set in the real environment take precedence over the `.env` file, and any `--jenkins-*` CLI flag takes precedence over both.
+CLI options take precedence over environment variables, which take precedence over values from the `.env` file.
 
 ## Configuration and Usage
 
@@ -151,43 +152,60 @@ livenessProbe:
 
 Note: this is a liveness check only — it does not verify connectivity to the upstream Jenkins server.
 
+## Toolsets
+
+Select toolsets to reduce the tool definitions sent to MCP clients. `ci` enables `jobs,builds,queue`
+(16 tools). Add `--read-only` to restrict the selection to read tools (13 in `ci`).
+
+```shell
+uvx mcp-jenkins --toolsets ci,artifacts --read-only
+JENKINS_TOOLSETS=ci uvx mcp-jenkins --transport streamable-http
+```
+
+`JENKINS_TOOLSETS` can also be set in `.env`. If neither the CLI nor `JENKINS_TOOLSETS` supplies a
+selection, the server uses `all` and enables every toolset. Names are case-sensitive, and invalid
+entries cause a startup error. The selection applies to tool discovery and tool calls on every transport.
+
 ## Available Tools
-| Tool                       | Description                                         |
-|----------------------------|-----------------------------------------------------|
-| `get_item`                 | Get a specific item by name.                        |
-| `get_item_config`          | Get the configuration of a specific item.           |
-| `get_item_parameters`      | Get the parameters of a specific item.              |
-| `get_all_items`            | Get all items in Jenkins.                           |
-| `query_items`              | Query items based on pattern.                       |
-| `build_item`               | Build a item.                                       |
-| `get_all_nodes`            | Get all nodes in Jenkins.                           |
-| `get_node`                 | Get a specific node by name.                        |
-| `get_node_config`          | Get the configuration of a specific node.           |
-| `get_all_queue_items`      | Get all queue items in Jenkins.                     |
-| `get_queue_item`           | Get a specific queue item by ID.                    |
-| `cancel_queue_item`        | Cancel a specific queue item by ID.                 |
-| `get_build`                | Get a specific build by job name and build number.  |
-| `get_build_scripts`        | Get scripts associated with a specific build.       |
-| `get_build_console_output` | Get the console output of a specific build.         |
-| `get_build_parameters`     | Get the parameters of a specific build.             |
-| `get_build_test_report`    | Get the test report of a specific build.            |
-| `get_build_test_failures`  | Get the failing tests of a specific build.          |
-| `get_running_builds`       | Get all currently running builds in Jenkins.        |
-| `stop_build`               | Stop a specific build by job name and build number. |
-| `get_pending_inputs`       | Get the pending input steps of a build paused for input. |
-| `submit_input`             | Proceed with or abort a pipeline input step of a build. |
-| `get_all_build_artifacts`  | List the artifacts of a specific build.             |
-| `get_build_artifact`       | Download an artifact from a specific build.         |
-| `get_build_artifact_url`   | Get the direct URL of an artifact from a specific build. |
-| `get_view`                 | Get a specific view by name.                        |
-| `get_all_views`            | Get the configuration of a specific view.           |
-| `get_all_plugins`          | Get all installed plugins.                        |
-| `get_plugin`              | Get a specific plugin by short name.              |
-| `get_plugins_with_problems` | Get plugins with problems (missing dependencies, version mismatch, etc.). |
-| `get_plugins_with_backup`   | Get plugins that can be downgraded.               |
-| `get_plugins_with_updates` | Get plugins that have available updates.          |
-| `get_plugin_dependency_graph` | Get dependency graph for a plugin in Graphviz format. |
-| `run_groovy_script`       | Execute an arbitrary Groovy script on Jenkins.     |
+
+| Toolset | Tool | Description |
+| --- | --- | --- |
+| `jobs` | `get_all_items` | Get all items in Jenkins. |
+| `jobs` | `get_item` | Get a specific item by name. |
+| `jobs` | `query_items` | Query items based on pattern. |
+| `jobs` | `get_item_parameters` | Get the parameters of a specific item. |
+| `builds` | `build_item` | Build a item. |
+| `builds` | `get_running_builds` | Get all currently running builds in Jenkins. |
+| `builds` | `get_build` | Get a specific build by job name and build number. |
+| `builds` | `get_build_scripts` | Get scripts associated with a specific build. |
+| `builds` | `get_build_console_output` | Get the console output of a specific build. |
+| `builds` | `get_build_parameters` | Get the parameters of a specific build. |
+| `builds` | `get_build_test_report` | Get the test report of a specific build. |
+| `builds` | `get_build_test_failures` | Get the failing tests of a specific build. |
+| `builds` | `stop_build` | Stop a specific build by job name and build number. |
+| `queue` | `get_all_queue_items` | Get all queue items in Jenkins. |
+| `queue` | `get_queue_item` | Get a specific queue item by ID. |
+| `queue` | `cancel_queue_item` | Cancel a specific queue item by ID. |
+| `artifacts` | `get_all_build_artifacts` | List the artifacts of a specific build. |
+| `artifacts` | `get_build_artifact` | Download an artifact from a specific build. |
+| `artifacts` | `get_build_artifact_url` | Get the direct URL of an artifact from a specific build. |
+| `pipeline_inputs` | `get_pending_inputs` | Get the pending input steps of a build paused for input. |
+| `pipeline_inputs` | `submit_input` | Proceed with or abort a pipeline input step of a build. |
+| `job_config` | `get_item_config` | Get the configuration of a specific item. |
+| `job_config` | `set_item_config` | Set the configuration of a specific item. |
+| `nodes` | `get_all_nodes` | Get all nodes in Jenkins. |
+| `nodes` | `get_node` | Get a specific node by name. |
+| `nodes` | `get_node_config` | Get the configuration of a specific node. |
+| `nodes` | `set_node_config` | Set the configuration of a specific node. |
+| `views` | `get_all_views` | Get the configuration of a specific view. |
+| `views` | `get_view` | Get a specific view by name. |
+| `plugins` | `get_all_plugins` | Get all installed plugins. |
+| `plugins` | `get_plugin` | Get a specific plugin by short name. |
+| `plugins` | `get_plugins_with_problems` | Get plugins with problems (missing dependencies, version mismatch, etc.). |
+| `plugins` | `get_plugins_with_backup` | Get plugins that can be downgraded. |
+| `plugins` | `get_plugins_with_updates` | Get plugins that have available updates. |
+| `plugins` | `get_plugin_dependency_graph` | Get dependency graph for a plugin in Graphviz format. |
+| `script_console` | `run_groovy_script` | Execute an arbitrary Groovy script on Jenkins. |
 
 Note: `get_pending_inputs` reads the `wfapi` endpoint served by the `pipeline-rest-api` plugin (bundled with
 `pipeline-stage-view`). `submit_input` only needs that plugin when `input_id` is omitted — pass `input_id`

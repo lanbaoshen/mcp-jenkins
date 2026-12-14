@@ -7,6 +7,8 @@ import click
 from dotenv import find_dotenv, load_dotenv
 from loguru import logger
 
+from mcp_jenkins.toolsets import resolve_toolsets
+
 try:
     LOG_DIR = Path.home() / '.mcp_jenkins'
     logger.add(LOG_DIR / 'log.log', rotation='10 MB')
@@ -53,6 +55,11 @@ def _load_env_file(ctx: click.Context, param: click.Parameter, value: str | None
     help='Whether to run in read-only mode, default is False',
 )
 @click.option(
+    '--toolsets',
+    envvar='JENKINS_TOOLSETS',
+    help='Comma-separated toolsets to enable, such as ci or ci,artifacts. Defaults to all.',
+)
+@click.option(
     '--tool-regex',
     default='',
     help='(Deprecated) Regex pattern to enable specific tools',
@@ -85,12 +92,18 @@ def main(
     jenkins_timeout: int,
     jenkins_verify_ssl: bool,  # noqa: FBT001
     read_only: bool,  # noqa: FBT001
+    toolsets: str | None,
     tool_regex: str,
     jenkins_session_singleton: bool,  # noqa: FBT001
     transport: str,
     host: str,
     port: int,
 ) -> None:
+    try:
+        tool_names = resolve_toolsets(toolsets)
+    except ValueError as exc:
+        raise click.BadParameter(str(exc), param_hint='--toolsets') from exc
+
     if jenkins_url:
         os.environ['jenkins_url'] = jenkins_url
     if jenkins_username:
@@ -104,8 +117,9 @@ def main(
 
     from mcp_jenkins.server import mcp
 
-    if read_only:
-        mcp.enable(tags={'read'}, only=True)
+    if tool_names is not None or read_only:
+        mcp.disable(components={'tool'})
+        mcp.enable(names=tool_names, tags={'read'} if read_only else None, components={'tool'})
 
     if tool_regex:
         logger.warning('The [--tool-regex] option is deprecated and will be removed in future versions.')
