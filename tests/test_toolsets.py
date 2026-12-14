@@ -12,6 +12,7 @@ from mcp_jenkins.toolsets import TOOL_GROUPS
 def server(mocker, monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv('JENKINS_TOOLSETS', raising=False)
+    monkeypatch.delenv('JENKINS_INCLUDE_TOOLS', raising=False)
     monkeypatch.delenv('JENKINS_ENABLED_TOOLS', raising=False)
     instance = JenkinsMCP('mcp-jenkins-toolsets-test', providers=[mcp.local_provider])
     mocker.patch.object(instance, 'run_async', new=mocker.Mock())
@@ -159,4 +160,62 @@ def test_invalid_enabled_tools_selection_stops_startup(server, selection):
     assert result.exit_code == 2
     assert 'Invalid value for --enabled-tools' in result.output
     assert 'Valid names are build_item' in result.output
+    server.run_async.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_include_tools_adds_a_tool_without_bypassing_read_only(server, mocker):
+    mock_jenkins = mocker.Mock()
+    mock_jenkins.get_queue_item.return_value.model_dump.return_value = {'id': 1}
+    mocker.patch('mcp_jenkins.server.queue.jenkins', return_value=mock_jenkins)
+    args = ['--toolsets', 'builds', '--include-tools', 'get_queue_item,cancel_queue_item', '--read-only']
+    assert CliRunner().invoke(main, args).exit_code == 0
+
+    build_tools = {name for name, group in TOOL_GROUPS.items() if group == 'builds'}
+    expected_names = (build_tools - {'build_item', 'stop_build'}) | {'get_queue_item'}
+    async with Client(server) as client:
+        assert {tool.name for tool in await client.list_tools()} == expected_names
+        result = await client.call_tool('get_queue_item', {'id': 1})
+        assert result.data == {'id': 1}
+        with pytest.raises(ToolError, match='cancel_queue_item'):
+            await client.call_tool('cancel_queue_item', {'id': 1})
+
+    mock_jenkins.get_queue_item.assert_called_once_with(id=1, depth=1)
+    mock_jenkins.cancel_queue_item.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('toolsets', ['builds', 'all'])
+async def test_enabled_tools_limits_included_tools(server, toolsets):
+    args = ['--toolsets', toolsets, '--include-tools', 'get_queue_item,get_node', '--enabled-tools', 'get_queue_item']
+
+    assert CliRunner().invoke(main, args).exit_code == 0
+    async with Client(server) as client:
+        assert {tool.name for tool in await client.list_tools()} == {'get_queue_item'}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ('env', 'args', 'expected_tool'),
+    [
+        ({}, [], 'get_queue_item'),
+        ({'JENKINS_INCLUDE_TOOLS': 'get_node'}, [], 'get_node'),
+        ({'JENKINS_INCLUDE_TOOLS': 'get_node'}, ['--include-tools', 'get_view'], 'get_view'),
+    ],
+)
+async def test_include_tools_config_precedence(server, tmp_path, env, args, expected_tool):
+    (tmp_path / '.env').write_text('JENKINS_INCLUDE_TOOLS=get_queue_item\n')
+
+    assert CliRunner().invoke(main, ['--toolsets', 'builds', *args], env=env).exit_code == 0
+    assert {tool.name for tool in await server.list_tools()} == {
+        name for name, group in TOOL_GROUPS.items() if name == expected_tool or group == 'builds'
+    }
+
+
+def test_invalid_include_tools_selection_stops_startup(server):
+    result = CliRunner().invoke(main, ['--include-tools', 'get_queue_item,typo'])
+
+    assert result.exit_code == 2
+    assert 'Invalid value for --include-tools' in result.output
+    assert "Invalid tool selection 'typo'" in result.output
     server.run_async.assert_not_called()

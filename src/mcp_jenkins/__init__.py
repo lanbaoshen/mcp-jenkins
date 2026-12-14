@@ -7,7 +7,7 @@ import click
 from dotenv import find_dotenv, load_dotenv
 from loguru import logger
 
-from mcp_jenkins.toolsets import resolve_enabled_tools, resolve_toolsets
+from mcp_jenkins.toolsets import resolve_tool_names, resolve_toolsets
 
 try:
     LOG_DIR = Path.home() / '.mcp_jenkins'
@@ -60,6 +60,11 @@ def _load_env_file(ctx: click.Context, param: click.Parameter, value: str | None
     help='Comma-separated toolsets to enable, such as ci or ci,artifacts. Defaults to all.',
 )
 @click.option(
+    '--include-tools',
+    envvar='JENKINS_INCLUDE_TOOLS',
+    help='Comma-separated tool names to add to the selected toolsets.',
+)
+@click.option(
     '--enabled-tools',
     envvar='JENKINS_ENABLED_TOOLS',
     help='Comma-separated tool names to enable. Combines with --toolsets and --read-only.',
@@ -98,6 +103,7 @@ def main(
     jenkins_verify_ssl: bool,  # noqa: FBT001
     read_only: bool,  # noqa: FBT001
     toolsets: str | None,
+    include_tools: str | None,
     enabled_tools: str | None,
     tool_regex: str,
     jenkins_session_singleton: bool,  # noqa: FBT001
@@ -111,10 +117,17 @@ def main(
         raise click.BadParameter(str(exc), param_hint='--toolsets') from exc
 
     try:
-        enabled_names = resolve_enabled_tools(enabled_tools)
+        included_names = resolve_tool_names(include_tools)
+    except ValueError as exc:
+        raise click.BadParameter(str(exc), param_hint='--include-tools') from exc
+
+    try:
+        enabled_names = resolve_tool_names(enabled_tools)
     except ValueError as exc:
         raise click.BadParameter(str(exc), param_hint='--enabled-tools') from exc
 
+    if tool_names is not None and included_names is not None:
+        tool_names |= included_names
     if enabled_names is not None:
         tool_names = enabled_names if tool_names is None else tool_names & enabled_names
 

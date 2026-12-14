@@ -42,6 +42,7 @@ uvx mcp-jenkins --transport streamable-http
 | `--jenkins-session-singleton/--no-jenkins-session-singleton` | Whether to use a singleton Jenkins client for all requests in the same session. Default is True.                | No       |
 | `--read-only`                                                | Whether to enable read-only mode. Default is False                                                              | No       |
 | `--toolsets`                                                 | Comma-separated [toolsets](#toolsets) to enable. Defaults to `all`.                                             | No       |
+| `--include-tools`                                            | Comma-separated [individual tool names](#individual-tools) to add to selected toolsets.                        | No       |
 | `--enabled-tools`                                            | Comma-separated [individual tool names](#individual-tools) to enable.                                          | No       |
 | `--transport`                                                | Transport method to use for communication. Options are `stdio`, `sse` or `streamable-http`. Default is `stdio`. | No       |
 | `--host`                                                     | Host address for `streamable-http` transport. Default is `0.0.0.0`                                              | No       |
@@ -179,8 +180,18 @@ uvx mcp-jenkins --enabled-tools get_build,get_build_console_output
 JENKINS_ENABLED_TOOLS=get_build,stop_build uvx mcp-jenkins --toolsets ci --read-only
 ```
 
-A tool must pass every configured filter to appear in discovery or accept a call. The second example
-exposes only `get_build`. Filters with no tools in common expose an empty tool list.
+The second example exposes only `get_build`. Filters with no tools in common expose an empty tool list.
+
+To add individual tools to selected toolsets, use `--include-tools` or `JENKINS_INCLUDE_TOOLS`.
+This uses the same name validation and configuration precedence as `--enabled-tools`.
+
+```shell
+uvx mcp-jenkins --toolsets builds --include-tools get_queue_item --read-only
+```
+
+This exposes the read tools in `builds` plus `get_queue_item`. The server adds the named tools to the
+selected toolsets first, then applies `--enabled-tools` and `--read-only` to both discovery and calls.
+If the base selection is `all` or no toolsets are specified, it already includes every tool name.
 
 ## Available Tools
 

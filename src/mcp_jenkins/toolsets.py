@@ -63,8 +63,8 @@ def resolve_toolsets(selection: str | None) -> set[str] | None:
     return {name for name, group in TOOL_GROUPS.items() if group in selected}
 
 
-def resolve_enabled_tools(selection: str | None) -> set[str] | None:
-    """Resolve an allowlist of individual tools. None places no limit on tool names."""
+def resolve_tool_names(selection: str | None) -> set[str] | None:
+    """Resolve a configured list of individual tool names."""
     if selection is None:
         return None
     return _parse_selection(selection, set(TOOL_GROUPS), kind='tool')
