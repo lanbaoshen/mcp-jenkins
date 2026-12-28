@@ -88,15 +88,18 @@ async def query_items(
 async def build_item(
     ctx: Context,
     fullname: str,
-    build_type: Literal['build', 'buildWithParameters'],
+    build_type: Literal['build', 'buildWithParameters', 'buildWithJsonParameters'],
     data: dict | None = None,
 ) -> int:
     """Build an item in Jenkins
 
     Args:
         fullname: The fullname of the item
-        data: The parameters to trigger the build with. Required if build_type is 'buildWithParameters'.
-        build_type: If your item is configured with parameters, you must use 'buildWithParameters' as build_type.
+        data: The parameters to trigger the build with. Required if build_type is 'buildWithParameters'
+            or 'buildWithJsonParameters'.
+        build_type: If your item is configured with parameters, use 'buildWithParameters'. Use
+            'buildWithJsonParameters' for parameter types like JDKParameterDefinition that fail with
+            'buildWithParameters' (submits via '/build' with a JSON 'parameter' form field).
 
     Returns:
         The queue item number of the item.

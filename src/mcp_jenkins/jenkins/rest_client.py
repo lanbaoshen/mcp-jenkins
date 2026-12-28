@@ -791,27 +791,41 @@ class Jenkins:
         self,
         *,
         fullname: str,
-        build_type: Literal['build', 'buildWithParameters'],
+        build_type: Literal['build', 'buildWithParameters', 'buildWithJsonParameters'],
         data: dict | None = None,
     ) -> int:
         """Trigger a build for a specific item.
 
         Warnings:
-            If your job is configured with parameters, you must use 'buildWithParameters' as build_type.
+            If your job is configured with parameters, use 'buildWithParameters' as build_type.
+            If the job uses parameter types such as JDKParameterDefinition that fail with
+            'buildWithParameters', use 'buildWithJsonParameters' to submit them via the '/build'
+            endpoint as a JSON form payload.
 
         Args:
             fullname: The fullname of the job.
             build_type: The type of build to trigger.
-            data: The parameters to trigger the build with. Required if build_type is 'buildWithParameters'.
+            data: The parameters to trigger the build with. Required if build_type is
+                'buildWithParameters' or 'buildWithJsonParameters'.
 
         Return:
             The queue item number of the job.
         """
         job_path = self._job_path(fullname)
+        endpoint_type = 'build' if build_type == 'buildWithJsonParameters' else build_type
+        payload = data
+        if build_type == 'buildWithJsonParameters':
+            if not data:
+                raise ValueError("data is required when build_type is 'buildWithJsonParameters'")
+            payload = {
+                'json': json.dumps(
+                    {'parameter': [{'name': key, 'value': value} for key, value in data.items()]}
+                )
+            }
         response = self.request(
             'POST',
-            rest_endpoint.ITEM_BUILD(job_path=job_path, build_type=build_type),
-            data=data,
+            rest_endpoint.ITEM_BUILD(job_path=job_path, build_type=endpoint_type),
+            data=payload,
         )
 
         return int(response.headers.get('Location', None).strip('/').split('/')[-1])

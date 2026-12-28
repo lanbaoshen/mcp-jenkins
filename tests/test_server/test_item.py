@@ -126,6 +126,25 @@ async def test_build_item(mock_jenkins, mocker):
 
 
 @pytest.mark.asyncio
+async def test_build_item_with_json_parameters(mock_jenkins, mocker):
+    mock_jenkins.build_item.return_value = 456
+
+    result = await item.build_item(
+        mocker.Mock(),
+        fullname='job1',
+        data={'branch': 'release_qa', 'jdk': 'JDK8'},
+        build_type='buildWithJsonParameters',
+    )
+
+    assert result == 456
+    mock_jenkins.build_item.assert_called_once_with(
+        fullname='job1',
+        data={'branch': 'release_qa', 'jdk': 'JDK8'},
+        build_type='buildWithJsonParameters',
+    )
+
+
+@pytest.mark.asyncio
 async def test_get_item_parameters(mock_jenkins, mocker):
     mock_jenkins.get_item_config.return_value = """
         <project>
