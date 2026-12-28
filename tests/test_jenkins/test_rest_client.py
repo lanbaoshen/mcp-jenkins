@@ -1378,6 +1378,53 @@ class TestItem:
             timeout=75,
         )
 
+    def test_build_item_with_json_parameters(self, jenkins, mock_session, mocker):
+        mock_session.request.return_value = mocker.Mock(
+            status_code=201, headers={'Location': 'https://example.com/queue/item/456/'}
+        )
+
+        assert (
+            jenkins.build_item(
+                fullname='example-job',
+                build_type='buildWithJsonParameters',
+                data={'branch': 'release_qa', 'jdk': {'selectedJDK': 'JDK8'}},
+            )
+            == 456
+        )
+
+        mock_session.request.assert_called_once_with(
+            method='POST',
+            url='https://example.com/job/example-job/build',
+            headers={'Jenkins-Crumb': 'crumb-value'},
+            params=None,
+            data={
+                'json': '{"parameter": [{"name": "branch", "value": "release_qa"}, {"name": "jdk", "selectedJDK": "JDK8"}]}'
+            },
+            timeout=75,
+        )
+
+    def test_build_item_with_json_parameters_requires_data(self, jenkins):
+        with pytest.raises(ValueError, match='data is required'):
+            jenkins.build_item(
+                fullname='example-job',
+                build_type='buildWithJsonParameters',
+                data=None,
+            )
+
+    def test_build_item_with_json_parameters_redirect_to_job_page(self, jenkins, mock_session, mocker):
+        mock_session.request.return_value = mocker.Mock(
+            status_code=200, headers={'Location': 'https://example.com/job/example-job/'}
+        )
+
+        assert (
+            jenkins.build_item(
+                fullname='example-job',
+                build_type='buildWithJsonParameters',
+                data={'branch': 'release_qa', 'jdk': {'selectedJDK': 'JDK8'}},
+            )
+            is None
+        )
+
 
 class TestPlugin:
     def test_get_plugins(self, jenkins, mock_session, mocker):
