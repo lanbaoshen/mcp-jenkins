@@ -1387,7 +1387,7 @@ class TestItem:
             jenkins.build_item(
                 fullname='example-job',
                 build_type='buildWithJsonParameters',
-                data={'branch': 'release_qa', 'jdk': 'JDK8'},
+                data={'branch': 'release_qa', 'jdk': {'selectedJDK': 'JDK8'}},
             )
             == 456
         )
@@ -1398,7 +1398,7 @@ class TestItem:
             headers={'Jenkins-Crumb': 'crumb-value'},
             params=None,
             data={
-                'json': '{"parameter": [{"name": "branch", "value": "release_qa"}, {"name": "jdk", "value": "JDK8"}]}'
+                'json': '{"parameter": [{"name": "branch", "value": "release_qa"}, {"name": "jdk", "selectedJDK": "JDK8"}]}'
             },
             timeout=75,
         )

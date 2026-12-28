@@ -819,7 +819,12 @@ class Jenkins:
                 raise ValueError("data is required when build_type is 'buildWithJsonParameters'")
             payload = {
                 'json': json.dumps(
-                    {'parameter': [{'name': key, 'value': value} for key, value in data.items()]}
+                    {
+                        'parameter': [
+                            {'name': key, **value} if isinstance(value, dict) else {'name': key, 'value': value}
+                            for key, value in data.items()
+                        ]
+                    }
                 )
             }
         response = self.request(
