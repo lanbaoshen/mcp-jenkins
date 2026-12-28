@@ -793,14 +793,15 @@ class Jenkins:
         fullname: str,
         build_type: Literal['build', 'buildWithParameters', 'buildWithJsonParameters'],
         data: dict | None = None,
-    ) -> int:
+    ) -> int | None:
         """Trigger a build for a specific item.
 
         Warnings:
             If your job is configured with parameters, use 'buildWithParameters' as build_type.
             If the job uses parameter types such as JDKParameterDefinition that fail with
             'buildWithParameters', use 'buildWithJsonParameters' to submit them via the '/build'
-            endpoint as a JSON form payload.
+            endpoint as a JSON form payload. Dict values are expanded into the parameter object
+            so plugin-specific keys (e.g. ``{"jdk": {"selectedJDK": "JDK8"}}``) are preserved.
 
         Args:
             fullname: The fullname of the job.
@@ -809,7 +810,8 @@ class Jenkins:
                 'buildWithParameters' or 'buildWithJsonParameters'.
 
         Return:
-            The queue item number of the job.
+            The queue item number of the job, or None when Jenkins redirects to the job page
+            instead of returning a queue item URL (common with '/build' JSON form submissions).
         """
         job_path = self._job_path(fullname)
         endpoint_type = 'build' if build_type == 'buildWithJsonParameters' else build_type
@@ -833,7 +835,9 @@ class Jenkins:
             data=payload,
         )
 
-        return int(response.headers.get('Location', None).strip('/').split('/')[-1])
+        location = response.headers.get('Location') or ''
+        queue_segment = location.strip('/').split('/')[-1]
+        return int(queue_segment) if queue_segment.isdigit() else None
 
     def get_plugins(self, *, depth: int = 0) -> list[dict]:
         """Get a list of all installed plugins.

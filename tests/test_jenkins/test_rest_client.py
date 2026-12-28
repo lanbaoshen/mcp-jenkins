@@ -1411,6 +1411,20 @@ class TestItem:
                 data=None,
             )
 
+    def test_build_item_with_json_parameters_redirect_to_job_page(self, jenkins, mock_session, mocker):
+        mock_session.request.return_value = mocker.Mock(
+            status_code=200, headers={'Location': 'https://example.com/job/example-job/'}
+        )
+
+        assert (
+            jenkins.build_item(
+                fullname='example-job',
+                build_type='buildWithJsonParameters',
+                data={'branch': 'release_qa', 'jdk': {'selectedJDK': 'JDK8'}},
+            )
+            is None
+        )
+
 
 class TestPlugin:
     def test_get_plugins(self, jenkins, mock_session, mocker):

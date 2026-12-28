@@ -90,19 +90,20 @@ async def build_item(
     fullname: str,
     build_type: Literal['build', 'buildWithParameters', 'buildWithJsonParameters'],
     data: dict | None = None,
-) -> int:
+) -> int | None:
     """Build an item in Jenkins
 
     Args:
         fullname: The fullname of the item
         data: The parameters to trigger the build with. Required if build_type is 'buildWithParameters'
-            or 'buildWithJsonParameters'.
+            or 'buildWithJsonParameters'. Dict values are expanded into the JSON parameter object
+            (e.g. ``{"jdk": {"selectedJDK": "JDK8"}}``).
         build_type: If your item is configured with parameters, use 'buildWithParameters'. Use
             'buildWithJsonParameters' for parameter types like JDKParameterDefinition that fail with
             'buildWithParameters' (submits via '/build' with a JSON 'parameter' form field).
 
     Returns:
-        The queue item number of the item.
+        The queue item number of the item, or None when Jenkins redirects to the job page.
     """
     return jenkins(ctx).build_item(fullname=fullname, build_type=build_type, data=data)
 
