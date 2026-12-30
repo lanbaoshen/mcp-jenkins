@@ -39,6 +39,7 @@ class TestLifespan:
             assert context.jenkins_timeout == 5
             assert context.jenkins_verify_ssl is True
             assert context.jenkins_session_singleton is True
+            assert context.jenkins_forward_bearer is False
 
 
 class TestJenkins:
@@ -61,6 +62,7 @@ class TestJenkins:
                     jenkins_timeout=5,
                     jenkins_verify_ssl=True,
                     jenkins_session_singleton=False,
+                    jenkins_forward_bearer=False,
                 )
             )
         )
@@ -191,3 +193,46 @@ class TestJenkins:
 
         assert jenkins(mock_ctx) == existing_jenkins
         mock_jenkins.assert_not_called()
+
+    def test_bearer_token_goes_to_configured_url_only(self, mock_jenkins, mock_get_http_request, mock_ctx, mocker):
+        mock_ctx.request_context.lifespan_context.jenkins_forward_bearer = True
+        mock_get_http_request.return_value = mocker.Mock(
+            state=mocker.Mock(
+                jenkins_url='https://elsewhere.example.com',
+                jenkins_username='state-username',
+                jenkins_password='state-password',
+                jenkins_token='user-token',
+            )
+        )
+
+        jenkins(mock_ctx)
+
+        mock_jenkins.assert_called_once_with(
+            url='https://jenkins.example.com', token='user-token', timeout=5, verify_ssl=True
+        )
+
+    def test_bearer_client_is_never_cached(self, mock_jenkins, mock_get_http_request, mock_ctx, mocker):
+        cached = mocker.Mock()
+        mock_ctx.request_context.lifespan_context.jenkins_forward_bearer = True
+        mock_ctx.request_context.lifespan_context.jenkins_session_singleton = True
+        mock_ctx.session.jenkins = cached
+
+        for token in ('first-token', 'second-token'):
+            mock_get_http_request.return_value = mocker.Mock(state=mocker.Mock(jenkins_token=token))
+            assert jenkins(mock_ctx) is mock_jenkins.return_value
+
+        assert [call.kwargs['token'] for call in mock_jenkins.call_args_list] == ['first-token', 'second-token']
+        assert mock_ctx.session.jenkins is cached
+
+    @pytest.mark.parametrize(('forward', 'token'), [(False, 'user-token'), (True, None)])
+    def test_bearer_token_not_used(self, mock_jenkins, mock_get_http_request, mock_ctx, mocker, forward, token):
+        mock_ctx.request_context.lifespan_context.jenkins_forward_bearer = forward
+        mock_get_http_request.return_value = mocker.Mock(
+            state=mocker.Mock(jenkins_url=None, jenkins_username=None, jenkins_password=None, jenkins_token=token)
+        )
+
+        jenkins(mock_ctx)
+
+        mock_jenkins.assert_called_once_with(
+            url='https://jenkins.example.com', username='username', password='password', timeout=5, verify_ssl=True
+        )

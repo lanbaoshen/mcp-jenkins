@@ -11,6 +11,7 @@ JENKINS_ENV_VARS = (
     'jenkins_timeout',
     'jenkins_verify_ssl',
     'jenkins_session_singleton',
+    'jenkins_forward_bearer',
 )
 
 
@@ -152,3 +153,31 @@ def test_main_env_file_autodiscovery(mocker, monkeypatch, tmp_path):
     assert os.environ['jenkins_url'] == 'https://auto.example.com'
     assert os.environ['jenkins_username'] == 'auto-username'
     assert os.environ['jenkins_password'] == 'auto-password'
+
+
+def test_main_forward_bearer(mocker, monkeypatch):
+    mocker.patch('mcp_jenkins.asyncio')
+    mocker.patch('mcp_jenkins.server.mcp')
+
+    for key in JENKINS_ENV_VARS:
+        monkeypatch.delenv(key, raising=False)
+
+    result = CliRunner().invoke(main, ['--jenkins-url', 'https://example.com', '--jenkins-forward-bearer'])
+
+    assert result.exit_code == 0
+    assert os.environ['jenkins_forward_bearer'] == 'true'
+
+
+def test_main_forward_bearer_requires_url(mocker, monkeypatch, tmp_path):
+    mocker.patch('mcp_jenkins.asyncio')
+    mock_mcp = mocker.patch('mcp_jenkins.server.mcp')
+
+    for key in (*JENKINS_ENV_VARS, 'JENKINS_URL'):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.chdir(tmp_path)
+
+    result = CliRunner().invoke(main, ['--jenkins-forward-bearer'])
+
+    assert result.exit_code != 0
+    assert '--jenkins-forward-bearer requires --jenkins-url' in result.output
+    mock_mcp.run_async.assert_not_called()

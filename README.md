@@ -40,10 +40,20 @@ uvx mcp-jenkins --transport streamable-http
 | `--jenkins-timeout`                                          | Timeout for Jenkins API requests in seconds. Default is `5` seconds.                                            | No       |
 | `--jenkins-verify-ssl/--no-jenkins-verify-ssl`               | Whether to verify SSL certificates when connecting to Jenkins. Default is to verify.                            | No       |
 | `--jenkins-session-singleton/--no-jenkins-session-singleton` | Whether to use a singleton Jenkins client for all requests in the same session. Default is True.                | No       |
+| `--jenkins-forward-bearer`                                   | Send the caller's `Authorization: Bearer` token on to Jenkins. Requires `--jenkins-url`. Default is False. See [Forwarding a bearer token](#forwarding-a-bearer-token). | No       |
 | `--read-only`                                                | Whether to enable read-only mode. Default is False                                                              | No       |
 | `--transport`                                                | Transport method to use for communication. Options are `stdio`, `sse` or `streamable-http`. Default is `stdio`. | No       |
 | `--host`                                                     | Host address for `streamable-http` transport. Default is `0.0.0.0`                                              | No       |
 | `--port`                                                     | Port number for `streamable-http` transport. Default is `9887`.                                                 | No       |
+
+## Forwarding a bearer token
+
+With `--jenkins-forward-bearer` (env `JENKINS_FORWARD_BEARER`), an HTTP request that carries `Authorization: Bearer <token>` reaches Jenkins with that same token, so each caller acts as their own Jenkins user. This suits a gateway that signs users in with OAuth and sends their token along.
+
+- Jenkins must accept bearer tokens, for example through the [JWT Auth Filter](https://plugins.jenkins.io/jwt-auth-filter/) plugin. Its protected paths have to cover the pages the tools use: `/**/api/**`, `/job/**`, `/queue/**` and `/computer/**`.
+- The token only goes to `--jenkins-url`. The `x-jenkins-*` headers are ignored for that request.
+- Requests without a bearer token work as before, so don't set a shared username and password if every caller has to sign in.
+- This server doesn't validate the token, Jenkins does.
 
 ## Environment Variables / .env file
 
