@@ -32,6 +32,7 @@ class AuthMiddleware:
         jenkins_url_bytes = headers.get(b'x-jenkins-url')
         jenkins_username_bytes = headers.get(b'x-jenkins-username')
         jenkins_password_bytes = headers.get(b'x-jenkins-password')
+        scheme, _, token = headers.get(b'authorization', b'').decode('latin-1').partition(' ')
 
         # Convert bytes to strings (ASGI headers are always bytes)
         jenkins_url = jenkins_url_bytes.decode('latin-1') if jenkins_url_bytes else None
@@ -42,6 +43,7 @@ class AuthMiddleware:
         scope_copy['state']['jenkins_url'] = jenkins_url
         scope_copy['state']['jenkins_username'] = jenkins_username
         scope_copy['state']['jenkins_password'] = jenkins_password
+        scope_copy['state']['jenkins_token'] = token.strip() if scheme.lower() == 'bearer' else None
 
         logger.debug(f'[JENKINS-AUTH-MIDDLEWARE] Captured headers - url: {jenkins_url}, username: {jenkins_username}')
 

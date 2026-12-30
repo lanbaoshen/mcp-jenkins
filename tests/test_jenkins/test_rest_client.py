@@ -1,5 +1,5 @@
 import pytest
-from requests import HTTPError
+from requests import HTTPError, Request
 from requests.auth import HTTPBasicAuth
 
 from mcp_jenkins.jenkins import Jenkins, PendingInputsUnavailableError
@@ -55,6 +55,12 @@ class TestAuth:
         Jenkins(url='https://example.com/', username='alice', password='s3cret')
 
         assert mock_session.auth == HTTPBasicAuth('alice', 's3cret')
+
+    def test_token_sets_bearer_auth(self, mock_session):
+        Jenkins(url='https://example.com/', username='alice', password='s3cret', token='user-token')
+
+        prepared = mock_session.auth(Request('GET', 'https://example.com/').prepare())
+        assert prepared.headers['Authorization'] == 'Bearer user-token'
 
 
 def test_endpoint_url(jenkins):

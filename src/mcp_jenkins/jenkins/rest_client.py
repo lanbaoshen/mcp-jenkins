@@ -7,8 +7,8 @@ from urllib.parse import quote
 import requests
 from bs4 import BeautifulSoup
 from loguru import logger
-from requests import Response
-from requests.auth import HTTPBasicAuth
+from requests import PreparedRequest, Response
+from requests.auth import AuthBase, HTTPBasicAuth
 from requests.exceptions import HTTPError
 
 from mcp_jenkins.jenkins import rest_endpoint
@@ -32,6 +32,15 @@ class PendingInputsUnavailableError(ValueError):
     """
 
 
+class _BearerAuth(AuthBase):
+    def __init__(self, token: str) -> None:
+        self._token = token
+
+    def __call__(self, r: PreparedRequest) -> PreparedRequest:
+        r.headers['Authorization'] = f'Bearer {self._token}'
+        return r
+
+
 class Jenkins:
     DEFAULT_HEADERS = {'Content-Type': 'text/xml; charset=utf-8'}
 
@@ -41,6 +50,7 @@ class Jenkins:
         url: str,
         username: str | None = None,
         password: str | None = None,
+        token: str | None = None,
         timeout: int = 75,
         verify_ssl: bool = True,
     ) -> None:
@@ -51,7 +61,10 @@ class Jenkins:
 
         self._session = requests.Session()
         # Without credentials no auth is set, so Jenkins applies anonymous permissions (unless ~/.netrc has the host).
-        if username and password:
+        if token:
+            # A callable auth also stops requests from replacing the header with ~/.netrc credentials.
+            self._session.auth = _BearerAuth(token)
+        elif username and password:
             self._session.auth = HTTPBasicAuth(username, password)
         self._session.verify = verify_ssl
 

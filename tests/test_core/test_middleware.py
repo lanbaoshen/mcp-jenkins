@@ -36,6 +36,7 @@ class TestAuthMiddleware:
                     'jenkins_url': 'https://jenkins.example.com',
                     'jenkins_username': 'username',
                     'jenkins_password': 'password',
+                    'jenkins_token': None,
                 },
             },
             mock_receive,
@@ -64,6 +65,7 @@ class TestAuthMiddleware:
                     'jenkins_url': None,
                     'jenkins_username': None,
                     'jenkins_password': None,
+                    'jenkins_token': None,
                 },
             },
             mock_receive,
@@ -104,3 +106,17 @@ class TestAuthMiddleware:
         await middleware(scope, mock_receive, mock_send)
 
         mock_app.assert_called_once_with(scope, mock_receive, mock_send)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ('header', 'token'),
+        [(b'Bearer user-token', 'user-token'), (b'bearer user-token', 'user-token'), (b'Basic dXNlcjpwYXNz', None)],
+    )
+    async def test_call_authorization_header(self, mocker, header, token):
+        mock_app = mocker.AsyncMock()
+
+        await AuthMiddleware(mock_app)(
+            {'type': 'http', 'headers': [(b'authorization', header)]}, mocker.AsyncMock(), mocker.AsyncMock()
+        )
+
+        assert mock_app.call_args.args[0]['state']['jenkins_token'] == token

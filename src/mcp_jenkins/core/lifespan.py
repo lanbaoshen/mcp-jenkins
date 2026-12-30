@@ -20,6 +20,7 @@ class LifespanContext(BaseModel):
     jenkins_verify_ssl: bool = True
 
     jenkins_session_singleton: bool = True
+    jenkins_forward_bearer: bool = False
 
 
 @asynccontextmanager
@@ -31,6 +32,7 @@ async def lifespan(app: FastMCP[LifespanContext]) -> AsyncIterator['LifespanCont
     jenkins_timeout = int(os.getenv('jenkins_timeout', '5'))
     jenkins_verify_ssl = os.getenv('jenkins_verify_ssl', 'true').lower() == 'true'
     jenkins_session_singleton = os.getenv('jenkins_session_singleton', 'true').lower() == 'true'
+    jenkins_forward_bearer = os.getenv('jenkins_forward_bearer', 'false').lower() == 'true'
 
     yield LifespanContext(
         jenkins_url=jenkins_url,
@@ -39,10 +41,35 @@ async def lifespan(app: FastMCP[LifespanContext]) -> AsyncIterator['LifespanCont
         jenkins_timeout=jenkins_timeout,
         jenkins_verify_ssl=jenkins_verify_ssl,
         jenkins_session_singleton=jenkins_session_singleton,
+        jenkins_forward_bearer=jenkins_forward_bearer,
+    )
+
+
+def _bearer_client(ctx: Context) -> Jenkins | None:
+    """Client for the caller's own bearer token, or None when forwarding is off or no token came."""
+    config = ctx.request_context.lifespan_context
+    if not config.jenkins_forward_bearer or not config.jenkins_url:
+        return None
+    try:
+        token = getattr(get_http_request().state, 'jenkins_token', None)
+    except RuntimeError:
+        return None
+    if not token:
+        return None
+    # Never cached: a refreshed token, or another user's, must not reuse an earlier client.
+    # The URL comes only from the server's own setting, so a caller can't send the token elsewhere.
+    return Jenkins(
+        url=config.jenkins_url,
+        token=token,
+        timeout=config.jenkins_timeout,
+        verify_ssl=config.jenkins_verify_ssl,
     )
 
 
 def jenkins(ctx: Context) -> Jenkins:
+    if client := _bearer_client(ctx):
+        return client
+
     if ctx.request_context.lifespan_context.jenkins_session_singleton and getattr(ctx.session, 'jenkins', None):
         return ctx.session.jenkins
 

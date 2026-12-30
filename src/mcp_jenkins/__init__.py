@@ -64,6 +64,13 @@ def _load_env_file(ctx: click.Context, param: click.Parameter, value: str | None
     'significantly reducing the number of instantiations and crumb requests',
 )
 @click.option(
+    '--jenkins-forward-bearer',
+    default=False,
+    is_flag=True,
+    envvar='JENKINS_FORWARD_BEARER',
+    help="Send the caller's Authorization bearer token on to Jenkins, default is False",
+)
+@click.option(
     '--transport',
     type=click.Choice(['stdio', 'sse', 'streamable-http']),
     default='stdio',
@@ -87,6 +94,7 @@ def main(
     read_only: bool,  # noqa: FBT001
     tool_regex: str,
     jenkins_session_singleton: bool,  # noqa: FBT001
+    jenkins_forward_bearer: bool,  # noqa: FBT001
     transport: str,
     host: str,
     port: int,
@@ -101,6 +109,10 @@ def main(
     os.environ['jenkins_timeout'] = str(jenkins_timeout)
     os.environ['jenkins_verify_ssl'] = str(jenkins_verify_ssl).lower()
     os.environ['jenkins_session_singleton'] = str(jenkins_session_singleton).lower()
+    if jenkins_forward_bearer and not jenkins_url:
+        msg = '--jenkins-forward-bearer requires --jenkins-url.'
+        raise click.UsageError(msg)
+    os.environ['jenkins_forward_bearer'] = str(jenkins_forward_bearer).lower()
 
     from mcp_jenkins.server import mcp
 
